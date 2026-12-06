@@ -4,84 +4,143 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="用合成行情交互演示 A 股数据清洗、规则筛选、人工复核及指数和行业基准对比。">
-  <meta name="theme-color" content="#f0f4f0">
+  <meta name="theme-color" content="#15263b">
   <title>A 股筛选工作台｜王一帆作品集</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/screening.css">
+  <link rel="stylesheet" href="assets/screening.css?v=2">
   <script defer src="assets/screening-samples.js"></script>
-  <script defer src="assets/screening-app.js"></script>
+  <script defer src="assets/screening-app.js?v=2"></script>
 </head>
 <body>
   <header class="site-bar">
     <div class="shell bar-inner">
-      <a class="brand" href="https://github.com/seanfan1228-a11y/donghai-market-screening-demo">王一帆 <span>项目作品集</span></a>
-      <a class="quiet-link" href="https://github.com/seanfan1228-a11y/donghai-market-screening-demo#readme">项目说明</a>
+      <a class="brand" href="https://github.com/seanfan1228-a11y/donghai-market-screening-demo"><span>王一帆</span> 东海证券 Demo</a>
+      <a href="https://github.com/seanfan1228-a11y/donghai-market-screening-demo#readme">项目说明</a>
     </div>
   </header>
+
   <main class="shell workbench">
-    <section class="intro" aria-labelledby="workbench-title">
-      <div>
-        <p class="eyebrow">东海证券实习项目 · 作品集演示</p>
-        <h1 id="workbench-title">A 股筛选工作台</h1>
-        <p class="lead">用可复算的规则生成候选池，再看个股相对大盘与行业的表现。</p>
-      </div>
-      <div class="sample-date"><strong>合成行情</strong><span id="session-date"></span></div>
-    </section>
+    <header class="intro">
+      <div><p class="eyebrow">东海证券实习项目</p><h1>A 股筛选工作台</h1></div>
+      <div class="sample-date"><span>合成行情</span><time id="session-date"></time></div>
+    </header>
+
     <div class="steps" id="steps" aria-label="当日筛选各阶段数量"></div>
-    <section class="rule-bar" aria-label="筛选参数">
-      <label>行情场景 <select id="mode"></select></label>
-      <label>流动性分位 <select id="threshold"><option value="30">P30</option><option value="45" selected>P45</option><option value="60">P60</option></select></label>
+
+    <section class="controls" aria-label="筛选参数">
+      <div class="rule-bar">
+        <label><span class="wide-label">行情场景</span><span class="short-label">行情</span> <select id="mode" aria-label="行情场景"></select></label>
+        <label><span class="wide-label">流动性分位</span><span class="short-label">分位</span> <select id="threshold" aria-label="流动性分位"><option value="30">P30</option><option value="45" selected>P45</option><option value="60">P60</option></select></label>
+        <button type="button" class="button quiet-button" id="open-rules">筛选规则</button>
+      </div>
       <p id="threshold-readout" aria-live="polite"></p>
     </section>
     <p class="run-notice" id="run-notice" role="status"></p>
+
     <div class="tabbar" role="tablist" aria-label="工作台视图">
       <button type="button" id="rules-tab" role="tab" aria-selected="true" aria-controls="rules">规则筛选</button>
       <button type="button" id="compare-tab" role="tab" aria-selected="false" aria-controls="compare" tabindex="-1">基准对比</button>
       <button type="button" id="trace-tab" role="tab" aria-selected="false" aria-controls="trace" tabindex="-1">数据追溯</button>
     </div>
-    <section class="panel" id="rules" role="tabpanel" aria-labelledby="rules-tab">
-      <div class="panel-heading">
-        <div><h2>候选股票池</h2><p>点击标的查看触发依据，量价背离进入人工复核。</p></div>
-        <button type="button" class="button secondary" id="export-csv">导出候选 CSV</button>
-      </div>
-      <div class="table-scroll" tabindex="0" aria-label="候选标的表格">
-        <table><thead><tr><th scope="col">样本标的</th><th scope="col">触发信号</th><th scope="col">涨跌幅</th><th scope="col">成交额</th><th scope="col">换手率</th><th scope="col">量比</th><th scope="col">距涨停</th></tr></thead><tbody id="candidates"></tbody></table>
-      </div>
-      <div class="candidate-detail" id="candidate-detail">
-        <div><h3 id="detail-title"></h3><p id="detail-reason"></p><p id="detail-data" class="quiet"></p></div>
-        <div class="detail-actions">
-          <label>人工复核 <select id="review"><option value="待复核">待复核</option><option value="加入观察">加入观察</option><option value="暂不跟踪">暂不跟踪</option></select></label>
-          <button type="button" class="button primary" id="view-compare">查看基准对比</button>
+
+    <section class="results-layout" id="rules" role="tabpanel" aria-labelledby="rules-tab">
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>候选股票池</h2>
+          <button type="button" class="button secondary" id="export-csv">导出候选 CSV</button>
         </div>
-      </div>
-      <details class="rule-detail">
-        <summary>查看筛选规则</summary>
-        <p>先隔离停牌、ST、上市不足 60 个交易日和缺字段的样本。成交额与换手率的门槛取此前五个交易日有效样本的分位数。</p>
-        <ul><li><strong>量价同升</strong>。当日涨幅达到合成涨停幅度的 40%，且量比至少为 1.15。</li><li><strong>量价背离</strong>。价格上涨，成交量低于此前五日均量的 90%。</li><li><strong>换手抬升</strong>。价格上涨，换手率较此前五日均值增加至少 0.20 个百分点。</li></ul>
-        <p>候选按信号类别、距涨停和量比依次排序。量比为当日成交量除以前五日均量。</p>
-      </details>
+        <div class="table-scroll" tabindex="0" aria-label="候选标的表格">
+          <table class="candidate-table">
+            <thead><tr><th scope="col">样本标的</th><th scope="col">触发信号</th><th scope="col" class="numeric">涨跌幅</th><th scope="col" class="numeric desktop-column">成交额</th><th scope="col" class="numeric desktop-column">换手率</th><th scope="col" class="numeric desktop-column">量比</th><th scope="col" class="numeric desktop-column">距涨停</th></tr></thead>
+            <tbody id="candidates"></tbody>
+          </table>
+        </div>
+        <nav class="pagination" aria-label="候选股票池分页">
+          <output id="candidates-range" aria-live="polite"></output>
+          <div><button type="button" class="button secondary" id="candidates-prev">上一页</button><button type="button" class="button secondary" id="candidates-next">下一页</button></div>
+        </nav>
+      </section>
+      <aside class="panel inspector" id="detail-slot" aria-label="标的详情">
+        <section id="candidate-detail">
+          <p class="detail-caption">标的详情</p>
+          <h2 id="detail-title"></h2>
+          <p id="detail-data" class="quiet"></p>
+          <dl class="quote-grid" id="detail-quotes"></dl>
+          <p class="detail-reason" id="detail-reason"></p>
+          <div class="detail-actions">
+            <label>人工复核 <select id="review"><option value="待复核">待复核</option><option value="加入观察">加入观察</option><option value="暂不跟踪">暂不跟踪</option></select></label>
+            <button type="button" class="button primary" id="view-compare">查看基准对比</button>
+          </div>
+        </section>
+      </aside>
     </section>
+
     <section class="panel" id="compare" role="tabpanel" aria-labelledby="compare-tab" hidden>
       <div class="panel-heading">
-        <div><h2>个股与基准</h2><p>将同一窗口的起点设为 100，比较个股、对应指数和所属行业。</p></div>
-        <div class="chart-controls"><label>候选标的 <select id="compare-stock"></select></label><label>观察窗口 <select id="window"><option value="5">5 日</option><option value="10" selected>10 日</option><option value="20">20 日</option></select></label></div>
+        <h2>个股与基准</h2>
+        <div class="chart-controls">
+          <label><span class="wide-label">候选标的</span><span class="short-label">标的</span> <select id="compare-stock" aria-label="候选标的"></select></label>
+          <label><span class="wide-label">观察窗口</span><span class="short-label">窗口</span> <select id="window" aria-label="观察窗口"><option value="5">5 日</option><option value="10" selected>10 日</option><option value="20">20 日</option></select></label>
+        </div>
       </div>
-      <div id="chart-content">
-        <div class="comparison-metrics" id="comparison-metrics"></div>
-        <div class="chart-wrap"><canvas id="chart" role="img" aria-label="个股、市场指数与行业基准的同期走势"></canvas></div>
-        <ul class="chart-legend" id="chart-legend" aria-label="图例"></ul>
-        <p class="panel-foot">相对收益 = 个股同期收益率 − 对应基准同期收益率，单位为百分点。</p>
+      <div class="comparison-layout" id="chart-content">
+        <div>
+          <div class="chart-wrap"><canvas id="chart" role="img" aria-label="个股、市场指数与行业基准的同期走势"></canvas></div>
+          <ul class="chart-legend" id="chart-legend" aria-label="图例"></ul>
+        </div>
+        <div class="comparison-aside">
+          <div class="comparison-metrics" id="comparison-metrics"></div>
+          <p class="panel-foot">起点为 100 · 相对收益以百分点计</p>
+        </div>
       </div>
       <p class="empty-message" id="compare-empty" hidden>当前规则没有筛出候选。切换行情或分位后可以查看对比。</p>
     </section>
+
     <section class="panel" id="trace" role="tabpanel" aria-labelledby="trace-tab" hidden>
-      <div class="panel-heading"><div><h2>处理记录</h2><p>按日期和标的代码追踪字段、处理阶段和未通过原因。</p></div>
-      <label>处理阶段 <select id="trace-filter"><option value="全部">全部</option><option>数据隔离</option><option>门槛以下</option><option>无组合信号</option><option>候选</option></select></label></div>
-      <div class="table-scroll" tabindex="0" aria-label="全部行情样本处理记录"><table><thead><tr><th scope="col">标的</th><th scope="col">处理阶段</th><th scope="col">依据</th><th scope="col">收盘价</th><th scope="col">成交量</th></tr></thead><tbody id="trace-rows"></tbody></table></div>
-      <details class="rule-detail" id="feature-detail"><summary>查看候选的结构化特征</summary><pre id="feature-json"></pre></details>
+      <div class="panel-heading">
+        <h2>处理记录</h2>
+        <div class="chart-controls">
+          <label>处理阶段 <select id="trace-filter"><option value="全部">全部</option><option>数据隔离</option><option>门槛以下</option><option>无组合信号</option><option>候选</option></select></label>
+          <button type="button" class="button secondary" id="open-feature">候选特征 JSON</button>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="全部行情样本处理记录">
+        <table class="trace-table">
+          <thead><tr><th scope="col">标的</th><th scope="col">处理阶段</th><th scope="col">依据</th><th scope="col" class="numeric desktop-column">收盘价</th><th scope="col" class="numeric desktop-column">成交量</th></tr></thead>
+          <tbody id="trace-rows"></tbody>
+        </table>
+      </div>
+      <nav class="pagination" aria-label="处理记录分页">
+        <output id="trace-range" aria-live="polite"></output>
+        <div><button type="button" class="button secondary" id="trace-prev">上一页</button><button type="button" class="button secondary" id="trace-next">下一页</button></div>
+      </nav>
     </section>
     <noscript><p class="run-notice">启用 JavaScript 后可运行互动演示。</p></noscript>
-    <footer class="workbench-foot"><span>演示使用虚构标的与合成行情，用于说明筛选及追溯流程。</span><a class="quiet-link" href="assets/screening-engine.py" download>下载 Python 计算脚本</a></footer>
+    <footer class="workbench-foot"><span>虚构标的 · 合成行情</span><a href="assets/screening-engine.py" download>下载 Python 计算脚本</a></footer>
   </main>
+
+  <dialog id="rules-dialog" aria-labelledby="rules-dialog-title">
+    <div class="dialog-heading"><h2 id="rules-dialog-title">筛选规则</h2><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <div class="dialog-copy">
+      <p>先隔离停牌、ST、上市不足 60 个交易日和缺字段的样本。成交额与换手率的门槛取此前五个交易日有效样本的分位数。</p>
+      <ul><li><strong>量价同升</strong>。当日涨幅达到合成涨停幅度的 40%，且量比至少为 1.15。</li><li><strong>量价背离</strong>。价格上涨，成交量低于此前五日均量的 90%。</li><li><strong>换手抬升</strong>。价格上涨，换手率较此前五日均值增加至少 0.20 个百分点。</li></ul>
+      <p>候选按信号类别、距涨停和量比依次排序。量比为当日成交量除以前五日均量。</p>
+    </div>
+  </dialog>
+  <dialog id="feature-dialog" aria-labelledby="feature-dialog-title">
+    <div class="dialog-heading"><h2 id="feature-dialog-title">候选特征 JSON</h2><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <pre id="feature-json"></pre>
+  </dialog>
+  <dialog id="detail-dialog" aria-labelledby="detail-title">
+    <div class="dialog-heading"><span>人工复核</span><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <div id="mobile-detail-slot"></div>
+  </dialog>
+  <dialog id="trace-dialog" aria-labelledby="trace-dialog-title">
+    <div class="dialog-heading"><h2 id="trace-dialog-title"></h2><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <div class="dialog-copy">
+      <p id="trace-detail-reason"></p>
+      <dl class="quote-grid" id="trace-detail-quotes"></dl>
+    </div>
+  </dialog>
 </body>
 </html>

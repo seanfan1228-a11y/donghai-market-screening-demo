@@ -6,7 +6,10 @@
   const threshold = byId('threshold');
   const reviewed = new Map();
   const tabs = [...document.querySelectorAll('[role="tab"]')];
-  const colors = ['#177158', '#3e69a4', '#a7702e'];
+  const colors = ['#08765b', '#3869a9', '#a56720'];
+  const mobileLayout = window.matchMedia('(max-width: 52rem)');
+  const pages = { candidates: 0, trace: 0 };
+  const pageSize = group => !mobileLayout.matches ? 5 : group === 'trace' ? 3 : 4;
   let selected;
 
   const el = (tag, value, className) => {
@@ -20,6 +23,7 @@
   const sample = () => run().trace.find(row => row.id === selected);
   const fixed = (n, digits = 2) => n === null || n === undefined ? '—' : n.toFixed(digits);
   const signed = n => `${n > 0 ? '+' : ''}${fixed(n)}`;
+  const unit = (n, suffix, digits = 2) => n == null ? '缺失' : `${fixed(n, digits)}${suffix}`;
   const key = row => `${mode.value}:${row.id}`;
   const label = row => `${row.name} · ${row.id}`;
 
@@ -40,8 +44,8 @@
     return card;
   }
 
-  function cell(row, value) {
-    const body = el('td');
+  function cell(row, value, className) {
+    const body = el('td', undefined, className);
     if (typeof value === 'string') body.textContent = value;
     else body.append(value);
     row.append(body);
@@ -55,42 +59,90 @@
     body.append(row);
   }
 
+  function paged(items, group) {
+    const size = pageSize(group);
+    const last = Math.max(0, Math.ceil(items.length / size) - 1);
+    pages[group] = Math.min(pages[group], last);
+    const start = pages[group] * size;
+    const end = Math.min(start + size, items.length);
+    byId(`${group}-range`).textContent = items.length ? `${start + 1}–${end} / ${items.length} 条` : '0 条';
+    byId(`${group}-prev`).disabled = pages[group] === 0;
+    byId(`${group}-next`).disabled = pages[group] === last;
+    return items.slice(start, end);
+  }
+
+  function ticker(stock, action) {
+    const button = el('button', undefined, 'ticker');
+    button.type = 'button';
+    button.append(el('span', stock.name, 'ticker-name'), el('span', stock.id, 'ticker-code'));
+    button.addEventListener('click', action);
+    return button;
+  }
+
+  function putQuotes(id, values) {
+    byId(id).replaceChildren(...values.map(([name, value]) => {
+      const pair = el('div');
+      pair.append(el('dt', name), el('dd', value));
+      return pair;
+    }));
+  }
+
   function renderCandidates() {
     const view = run();
     const body = byId('candidates');
     body.replaceChildren();
-    const picker = byId('compare-stock');
-    picker.replaceChildren();
-    for (const id of view.candidates) {
+    for (const id of paged(view.candidates, 'candidates')) {
       const stock = view.trace.find(item => item.id === id);
       const row = el('tr');
       row.dataset.id = id;
-      const button = el('button', label(stock), 'ticker');
-      button.type = 'button';
-      button.addEventListener('click', () => selectStock(id));
-      cell(row, button);
+      cell(row, ticker(stock, () => {
+        selectStock(id);
+        if (mobileLayout.matches) byId('detail-dialog').showModal();
+      }));
       cell(row, chip(stock.signal, stock.signal === '量价背离' ? 'caution' : undefined));
-      for (const value of [`${signed(stock.pct)}%`, `${fixed(stock.day.amount)} 亿`, `${fixed(stock.day.turnover)}%`,
-                           `${fixed(stock.ratio)} 倍`, `${fixed(stock.distance)} pp`]) cell(row, value);
+      cell(row, `${signed(stock.pct)}%`, stock.pct < 0 ? 'numeric loss' : 'numeric gain');
+      for (const value of [`${fixed(stock.day.amount)} 亿`, `${fixed(stock.day.turnover)}%`,
+                           `${fixed(stock.ratio)} 倍`, `${fixed(stock.distance)} pp`]) cell(row, value, 'numeric desktop-column');
       body.append(row);
-      picker.add(new Option(label(stock), id));
     }
     if (!view.candidates.length) emptyRow(body, 7, '当前规则没有筛出候选，可调低流动性分位。');
+    markSelected();
+  }
+
+  function renderPicker() {
+    const view = run();
+    const picker = byId('compare-stock');
+    picker.replaceChildren(...view.candidates.map(id => {
+      const stock = view.trace.find(item => item.id === id);
+      return new Option(label(stock), id);
+    }));
     picker.disabled = view.candidates.length === 0;
     byId('export-csv').disabled = picker.disabled;
+  }
+
+  function showTraceDetail(item) {
+    byId('trace-dialog-title').textContent = label(item);
+    byId('trace-detail-reason').textContent = `${item.stage} · ${item.reason}`;
+    putQuotes('trace-detail-quotes', [
+      ['开盘价', unit(item.day.open, ' 元')], ['收盘价', unit(item.day.close, ' 元')],
+      ['成交量', unit(item.day.volume, ' 万股', 0)], ['成交额', unit(item.day.amount, ' 亿元')],
+      ['换手率', unit(item.day.turnover, '%')]
+    ]);
+    byId('trace-dialog').showModal();
   }
 
   function renderTrace() {
     const body = byId('trace-rows');
     const filter = byId('trace-filter').value;
     body.replaceChildren();
-    for (const item of run().trace.filter(row => filter === '全部' || row.stage === filter)) {
+    const items = run().trace.filter(row => filter === '全部' || row.stage === filter);
+    for (const item of paged(items, 'trace')) {
       const row = el('tr');
-      cell(row, label(item));
+      cell(row, ticker(item, () => showTraceDetail(item)));
       cell(row, chip(item.stage, item.stage === '数据隔离' ? 'caution' : 'muted'));
       cell(row, item.reason);
-      cell(row, `${fixed(item.day.close)} 元`);
-      cell(row, item.day.volume === null ? '缺失' : `${fixed(item.day.volume, 0)} 万股`);
+      cell(row, unit(item.day.close, ' 元'), 'numeric desktop-column');
+      cell(row, unit(item.day.volume, ' 万股', 0), 'numeric desktop-column');
       body.append(row);
     }
     if (!body.children.length) emptyRow(body, 5, '当前没有这一阶段的样本。');
@@ -99,11 +151,17 @@
   function renderDetail() {
     const stock = sample();
     byId('candidate-detail').hidden = !stock;
-    byId('feature-detail').hidden = !stock;
+    byId('detail-slot').hidden = !stock;
+    byId('open-feature').disabled = !stock;
     if (!stock) return;
     byId('detail-title').textContent = label(stock);
     byId('detail-reason').textContent = stock.reason;
-    byId('detail-data').textContent = `换手变化 ${signed(stock.delta)} pp · ${stock.market} · ${stock.sector}`;
+    byId('detail-data').textContent = `${stock.market} · ${stock.sector}`;
+    putQuotes('detail-quotes', [
+      ['成交额', `${fixed(stock.day.amount)} 亿元`], ['换手率', `${fixed(stock.day.turnover)}%`],
+      ['量比', `${fixed(stock.ratio)} 倍`], ['换手变化', `${signed(stock.delta)} pp`],
+      ['距涨停', `${fixed(stock.distance)} pp`], ['当日涨跌幅', `${signed(stock.pct)}%`]
+    ]);
     byId('review').value = reviewed.get(key(stock)) ?? '待复核';
     byId('feature-json').textContent = JSON.stringify({
       date: data.date, symbol: stock.id, data_source: data.source, cleaning_status: '通过',
@@ -135,13 +193,13 @@
       const n = low + (high - low) * i / 4;
       const y = toY(n);
       ctx.beginPath();
-      ctx.strokeStyle = '#dce7df';
+      ctx.strokeStyle = '#d6e1ec';
       ctx.lineWidth = 1;
       ctx.moveTo(left, y);
       ctx.lineTo(right, y);
       ctx.stroke();
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#52665e';
+      ctx.fillStyle = '#4b6178';
       ctx.fillText(n.toFixed(1), left - 7, y);
     }
     for (const i of [0, Math.floor((axisLabels.length - 1) / 2), axisLabels.length - 1]) {
@@ -178,12 +236,16 @@
     drawChart(series.series, series.dates, names);
   }
 
-  function selectStock(id) {
-    selected = id;
+  function markSelected() {
     for (const row of byId('candidates').children) {
-      row.dataset.current = String(row.dataset.id === id);
+      row.dataset.current = String(row.dataset.id === selected);
       row.querySelector('button')?.setAttribute('aria-pressed', row.dataset.current);
     }
+  }
+
+  function selectStock(id) {
+    selected = id;
+    markSelected();
     if (id) byId('compare-stock').value = id;
     renderDetail();
     renderComparison();
@@ -196,9 +258,25 @@
     byId('threshold-readout').textContent = `本次门槛 · 成交额 ≥ ${fixed(view.threshold.amount)} 亿元 · 换手率 ≥ ${fixed(view.threshold.turnover)}%`;
     const status = byId('run-notice');
     status.dataset.warning = String(view.alert);
-    status.textContent = `${view.alert ? '候选数量超出历史参考区间，需人工检查该场景。' : '候选数量落在历史参考区间内。'}同规则的前 10 日区间 ${view.baseline.join('–')} 只。`;
+    status.textContent = `${view.alert ? '候选数量超出历史参考区间，需人工检查。' : '候选数量落在历史参考区间内。'}前 10 日参考 ${view.baseline.join('–')} 只。`;
+    renderPicker();
+    pages.trace = 0;
+    if (!view.candidates.includes(selected)) selected = view.candidates[0];
+    showSelectedPage();
+    renderTrace();
+  }
+
+  function showSelectedPage() {
+    pages.candidates = Math.floor(Math.max(0, run().candidates.indexOf(selected)) / pageSize('candidates'));
     renderCandidates();
-    selectStock(view.candidates.includes(selected) ? selected : view.candidates[0]);
+    selectStock(selected);
+  }
+
+  function reflow() {
+    const dialog = byId('detail-dialog');
+    if (!mobileLayout.matches && dialog.open) dialog.close();
+    byId(mobileLayout.matches ? 'mobile-detail-slot' : 'detail-slot').append(byId('candidate-detail'));
+    showSelectedPage();
     renderTrace();
   }
 
@@ -232,14 +310,36 @@
 
   for (const [i, sampleSession] of data.sessions.entries()) mode.add(new Option(sampleSession.name, i));
   byId('session-date').textContent = data.date;
+  byId('session-date').dateTime = data.date;
+  byId(mobileLayout.matches ? 'mobile-detail-slot' : 'detail-slot').append(byId('candidate-detail'));
+  mobileLayout.addEventListener('change', reflow);
   mode.addEventListener('change', render);
   threshold.addEventListener('change', render);
-  byId('trace-filter').addEventListener('change', renderTrace);
+  byId('trace-filter').addEventListener('change', () => { pages.trace = 0; renderTrace(); });
   byId('window').addEventListener('change', renderComparison);
-  byId('compare-stock').addEventListener('change', event => selectStock(event.target.value));
-  byId('view-compare').addEventListener('click', () => showTab(byId('compare-tab'), true));
+  byId('compare-stock').addEventListener('change', event => {
+    selected = event.target.value;
+    showSelectedPage();
+  });
+  byId('view-compare').addEventListener('click', () => {
+    if (byId('detail-dialog').open) byId('detail-dialog').close();
+    showTab(byId('compare-tab'), true);
+  });
   byId('export-csv').addEventListener('click', exportCsv);
+  byId('open-rules').addEventListener('click', () => byId('rules-dialog').showModal());
+  byId('open-feature').addEventListener('click', () => byId('feature-dialog').showModal());
   byId('review').addEventListener('change', event => { if (sample()) { reviewed.set(key(sample()), event.target.value); renderDetail(); } });
+  for (const [direction, delta] of [['prev', -1], ['next', 1]]) {
+    byId(`candidates-${direction}`).addEventListener('click', () => {
+      pages.candidates += delta;
+      renderCandidates();
+      selectStock(run().candidates[pages.candidates * pageSize('candidates')]);
+    });
+    byId(`trace-${direction}`).addEventListener('click', () => {
+      pages.trace += delta;
+      renderTrace();
+    });
+  }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => showTab(tab));
     tab.addEventListener('keydown', event => {
