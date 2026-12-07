@@ -7,9 +7,9 @@
   <meta name="theme-color" content="#15263b">
   <title>A 股筛选工作台｜王一帆作品集</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/screening.css?v=2">
-  <script defer src="assets/screening-samples.js"></script>
-  <script defer src="assets/screening-app.js?v=2"></script>
+  <link rel="stylesheet" href="assets/screening.css?v=3">
+  <script defer src="assets/screening-samples.js?v=3"></script>
+  <script defer src="assets/screening-app.js?v=3"></script>
 </head>
 <body>
   <header class="site-bar">
@@ -35,7 +35,10 @@
       </div>
       <p id="threshold-readout" aria-live="polite"></p>
     </section>
-    <p class="run-notice" id="run-notice" role="status"></p>
+    <div class="monitor-bar">
+      <p class="run-notice" id="run-notice" role="status"></p>
+      <button type="button" class="button quiet-button" id="open-monitor">候选池趋势</button>
+    </div>
 
     <div class="tabbar" role="tablist" aria-label="工作台视图">
       <button type="button" id="rules-tab" role="tab" aria-selected="true" aria-controls="rules">规则筛选</button>
@@ -62,14 +65,14 @@
       </section>
       <aside class="panel inspector" id="detail-slot" aria-label="标的详情">
         <section id="candidate-detail">
-          <p class="detail-caption">标的详情</p>
+          <div class="detail-heading"><p class="detail-caption">标的详情</p><span id="detail-status" class="chip" data-tone="muted"></span></div>
           <h2 id="detail-title"></h2>
           <p id="detail-data" class="quiet"></p>
           <dl class="quote-grid" id="detail-quotes"></dl>
           <p class="detail-reason" id="detail-reason"></p>
           <div class="detail-actions">
-            <label>人工复核 <select id="review"><option value="待复核">待复核</option><option value="加入观察">加入观察</option><option value="暂不跟踪">暂不跟踪</option></select></label>
-            <button type="button" class="button primary" id="view-compare">查看基准对比</button>
+            <button type="button" class="button primary" id="open-review">人工复核</button>
+            <button type="button" class="button secondary" id="view-compare">查看趋势</button>
           </div>
         </section>
       </aside>
@@ -77,7 +80,7 @@
 
     <section class="panel" id="compare" role="tabpanel" aria-labelledby="compare-tab" hidden>
       <div class="panel-heading">
-        <h2>个股与基准</h2>
+        <h2>趋势分析</h2>
         <div class="chart-controls">
           <label><span class="wide-label">候选标的</span><span class="short-label">标的</span> <select id="compare-stock" aria-label="候选标的"></select></label>
           <label><span class="wide-label">观察窗口</span><span class="short-label">窗口</span> <select id="window" aria-label="观察窗口"><option value="5">5 日</option><option value="10" selected>10 日</option><option value="20">20 日</option></select></label>
@@ -85,12 +88,21 @@
       </div>
       <div class="comparison-layout" id="chart-content">
         <div>
-          <div class="chart-wrap"><canvas id="chart" role="img" aria-label="个股、市场指数与行业基准的同期走势"></canvas></div>
+          <div class="trend-controls">
+            <div class="trend-switch" role="group" aria-label="图表类型">
+              <button type="button" class="button" data-chart-view="cumulative" aria-pressed="true">同期走势</button>
+              <button type="button" class="button" data-chart-view="excess" aria-pressed="false">滚动超额</button>
+              <button type="button" class="button" data-chart-view="metrics" aria-pressed="false">量价指标</button>
+            </div>
+            <select id="trend-metric" aria-label="趋势指标" hidden><option value="price_change">涨跌幅</option><option value="volume">成交量</option><option value="volume_ratio">量比</option><option value="turnover">换手率</option></select>
+          </div>
+          <div class="chart-wrap"><canvas id="chart" role="img" aria-label="个股与基准走势" tabindex="0" aria-describedby="chart-reading"></canvas></div>
           <ul class="chart-legend" id="chart-legend" aria-label="图例"></ul>
         </div>
         <div class="comparison-aside">
+          <output class="chart-reading" id="chart-reading"></output>
           <div class="comparison-metrics" id="comparison-metrics"></div>
-          <p class="panel-foot">起点为 100 · 相对收益以百分点计</p>
+          <p class="panel-foot" id="trend-explanation"></p>
         </div>
       </div>
       <p class="empty-message" id="compare-empty" hidden>当前规则没有筛出候选。切换行情或分位后可以查看对比。</p>
@@ -125,6 +137,7 @@
       <p>先隔离停牌、ST、上市不足 60 个交易日和缺字段的样本。成交额与换手率的门槛取此前五个交易日有效样本的分位数。</p>
       <ul><li><strong>量价同升</strong>。当日涨幅达到合成涨停幅度的 40%，且量比至少为 1.15。</li><li><strong>量价背离</strong>。价格上涨，成交量低于此前五日均量的 90%。</li><li><strong>换手抬升</strong>。价格上涨，换手率较此前五日均值增加至少 0.20 个百分点。</li></ul>
       <p>候选按信号类别、距涨停和量比依次排序。量比为当日成交量除以前五日均量。</p>
+      <p>候选入池后进入人工复核。量价背离及候选数超出历史参考区间时优先复核。观察名单以人工确认和理由为准。</p>
     </div>
   </dialog>
   <dialog id="feature-dialog" aria-labelledby="feature-dialog-title">
@@ -132,8 +145,27 @@
     <pre id="feature-json"></pre>
   </dialog>
   <dialog id="detail-dialog" aria-labelledby="detail-title">
-    <div class="dialog-heading"><span>人工复核</span><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <div class="dialog-heading"><span>标的详情</span><form method="dialog"><button class="button secondary">关闭</button></form></div>
     <div id="mobile-detail-slot"></div>
+  </dialog>
+  <dialog id="review-dialog" aria-labelledby="review-dialog-title">
+    <div class="dialog-heading"><h2 id="review-dialog-title">人工复核</h2><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <form id="review-form" class="dialog-copy review-form">
+      <strong id="review-stock"></strong>
+      <p id="review-context"></p>
+      <label>复核结论 <select id="review" required><option value="">请选择</option><option>加入观察</option><option>暂不跟踪</option></select></label>
+      <label for="review-note">复核理由（必填）</label>
+      <textarea id="review-note" required maxlength="160" rows="3" placeholder="例如：价涨量缩，等待成交量企稳后再观察"></textarea>
+      <div class="review-actions"><span class="quiet" id="review-message" role="status">记录保存在当前浏览器。</span><button type="submit" class="button primary">保存复核</button></div>
+    </form>
+  </dialog>
+  <dialog id="monitor-dialog" aria-labelledby="monitor-dialog-title">
+    <div class="dialog-heading"><h2 id="monitor-dialog-title">每日候选池规模</h2><form method="dialog"><button class="button secondary">关闭</button></form></div>
+    <div class="dialog-copy monitor-content">
+      <p id="monitor-context"></p>
+      <div class="chart-wrap"><canvas id="monitor-chart" role="img" tabindex="0" aria-describedby="monitor-reading"></canvas></div>
+      <output class="chart-reading" id="monitor-reading"></output>
+    </div>
   </dialog>
   <dialog id="trace-dialog" aria-labelledby="trace-dialog-title">
     <div class="dialog-heading"><h2 id="trace-dialog-title"></h2><form method="dialog"><button class="button secondary">关闭</button></form></div>

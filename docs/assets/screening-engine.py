@@ -3,7 +3,7 @@
 import argparse
 from datetime import date, timedelta
 import json
-from math import floor, sin
+from math import floor, isfinite, sin
 from pathlib import Path
 from random import Random
 from statistics import mean
@@ -15,6 +15,7 @@ MARKETS = ("上证指数", "创业板指", "科创 50")
 SECTORS = ("半导体", "工业设备", "新能源", "医药", "软件服务", "消费")
 PRICE_LIMITS = (10, 20, 20)
 FIELDS = ("open", "close", "volume", "amount", "turnover")
+FIELD_NAMES = dict(zip(FIELDS, ("开盘价", "收盘价", "成交量", "成交额", "换手率")))
 REVIEW_REASON = {"halt": "当日停牌", "st": "ST 样本", "new": "上市不足 60 个交易日"}
 
 
@@ -82,8 +83,25 @@ def samples(days, mode):
 def quality_error(row):
     if row["quality"] in REVIEW_REASON:
         return REVIEW_REASON[row["quality"]]
-    columns = [key for key in FIELDS if row[key] is None]
-    return "缺少成交量，隔离并记录异常" if columns else ""
+    missing = [FIELD_NAMES[key] for key in FIELDS if row.get(key) is None]
+    if missing:
+        return "缺少" + "、".join(missing) + "，隔离并记录异常"
+    invalid = [FIELD_NAMES[key] for key in FIELDS
+               if not isfinite(row[key]) or row[key] < 0 or (key in ("open", "close") and row[key] == 0)]
+    return "、".join(invalid) + "数值异常，隔离并记录异常" if invalid else ""
+
+
+def indicators(bars, t):
+    history = bars[t - 5:t]
+    if t < 5 or any(quality_error(row) for row in history):
+        return None
+    volume_mean = mean(row["volume"] for row in history)
+    if volume_mean == 0:
+        return None
+    day = bars[t]
+    return {"pct": round(100 * (day["close"] / history[-1]["close"] - 1), 2),
+            "ratio": round(day["volume"] / volume_mean, 2),
+            "delta": round(day["turnover"] - mean(r["turnover"] for r in history), 2)}
 
 
 def evaluate(universe, t, p):
@@ -99,9 +117,11 @@ def evaluate(universe, t, p):
         if invalid:
             trace.append({**result, "stage": "数据隔离", "reason": invalid})
             continue
-        pct = round(100 * (day["close"] / bars[t - 1]["close"] - 1), 2)
-        ratio = round(day["volume"] / mean(r["volume"] for r in bars[t - 5:t]), 2)
-        delta = round(day["turnover"] - mean(r["turnover"] for r in bars[t - 5:t]), 2)
+        metrics = indicators(bars, t)
+        if metrics is None:
+            trace.append({**result, "stage": "数据隔离", "reason": "此前 5 日有效行情或均量不足，无法计算衍生指标"})
+            continue
+        pct, ratio, delta = (metrics[key] for key in ("pct", "ratio", "delta"))
         distance = round(stock["limit"] - pct, 2)
         result.update(pct=pct, ratio=ratio, delta=delta, distance=distance)
         if any(day[key] < value for key, value in threshold.items()):
@@ -139,6 +159,24 @@ def comparison(days, close, market, sector):
     return output
 
 
+def trend_history(days, bars, market, sector):
+    close = [row["close"] for row in bars]
+    series = {"price_change": [], "volume": [], "volume_ratio": [], "turnover": [],
+              "market_excess": [], "industry_excess": []}
+    for t in range(len(days) - 21, len(days)):
+        item = bars[t]
+        metrics = indicators(bars, t) if not quality_error(item) else None
+        series["price_change"].append(metrics["pct"] if metrics else None)
+        series["volume"].append(item["volume"])
+        series["volume_ratio"].append(metrics["ratio"] if metrics else None)
+        series["turnover"].append(item["turnover"])
+        for key, benchmark in (("market_excess", market), ("industry_excess", sector)):
+            values = [close[t], close[t - 5], benchmark[t], benchmark[t - 5]]
+            excess = (values[0] / values[1] - values[2] / values[3]) * 100
+            series[key].append(round(excess, 2))
+    return {"dates": days[-21:], **series}
+
+
 def build():
     days = trading_days()
     sessions = []
@@ -150,7 +188,8 @@ def build():
             run = evaluate(universe, last, p)
             baseline = [evaluate(universe, t, p)["stages"][-1] for t in range(last - 10, last)]
             low, high = max(0, floor(percentile(baseline, 10)) - 1), floor(percentile(baseline, 90)) + 1
-            run.update(baseline=[low, high], alert=not low <= run["stages"][-1] <= high)
+            run.update(baseline=[low, high], counts=baseline + [run["stages"][-1]],
+                       alert=not low <= run["stages"][-1] <= high)
             variants[p] = run
         market = {key: reference_bars(len(days), 70 + i, 2.9 - i * 0.3 if mode == "普涨行情" else 0.7 + i * 0.3)
                   for i, key in enumerate(MARKETS)}
@@ -158,8 +197,10 @@ def build():
                   for i, key in enumerate(SECTORS)}
         comparisons = {s["id"]: comparison(days, [b["close"] for b in s["history"]], market[s["market"]], sector[s["sector"]])
                        for s in universe if not quality_error(s["history"][-1])}
-        sessions.append({"name": mode, "variants": variants, "comparisons": comparisons})
-    return {"date": days[-1], "source": "可复现的合成行情", "sessions": sessions}
+        trends = {s["id"]: trend_history(days, s["history"], market[s["market"]], sector[s["sector"]])
+                  for s in universe if s["id"] in comparisons}
+        sessions.append({"name": mode, "variants": variants, "comparisons": comparisons, "trends": trends})
+    return {"date": days[-1], "monitor_dates": days[-11:], "source": "可复现的合成行情", "sessions": sessions}
 
 
 if __name__ == "__main__":
