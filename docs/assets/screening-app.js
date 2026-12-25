@@ -515,6 +515,11 @@
   byId('session-date').dateTime = data.date;
   byId(mobileLayout.matches ? 'mobile-detail-slot' : 'detail-slot').append(byId('candidate-detail'));
   mobileLayout.addEventListener('change', reflow);
+  // A case-study link may select an existing synthetic scenario and candidate.
+  const target = new URLSearchParams(location.search);
+  if (Array.from(mode.options).some(o => o.value === target.get('scenario'))) mode.value = target.get('scenario');
+  if (Array.from(threshold.options).some(o => o.value === target.get('level'))) threshold.value = target.get('level');
+  if (run().candidates.includes(target.get('stock'))) selected = target.get('stock');
   mode.addEventListener('change', render);
   threshold.addEventListener('change', render);
   byId('trace-filter').addEventListener('change', () => { pages.trace = 0; renderTrace(); });

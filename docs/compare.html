@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>候选数量正常，数据也完整吗？ · 东海证券 · 收盘筛选</title><style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#0c121e;color:#eef4ff;font:16px/1.68 "Segoe UI","Microsoft YaHei",sans-serif;--line:#303e56;--accent:#9cc9ff;--soft:#b8c8de;--card:#141f30;--alert:#ffd198}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+main,header,footer{width:min(1116px,92%);margin:auto}header,.row,.tabs,.buttons{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row,header{justify-content:space-between}header{padding:20px 0;border-bottom:1px solid var(--line);font-size:14px}
+h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(25px,3.2vw,40px);line-height:1.32;letter-spacing:-.02em;margin:25px 0 8px}h2{font-size:21px;line-height:1.46;margin:4px 0 12px}h3{font-size:16px}p,figcaption,li{color:var(--soft)}p+p{margin-top:9px}small,footer,figcaption,.small{font-size:13px;color:#a8bad2}strong{color:#f7faff}.eyebrow,.number{color:var(--accent);font:600 13px/1.5 Consolas,"Microsoft YaHei",monospace;letter-spacing:.055em}.number{font-size:clamp(23px,3vw,36px);letter-spacing:-.04em}
+.tabs{margin:23px 0 16px;gap:9px}.tabs a,button,.button,select{font:600 14px/1.5 inherit;font-family:inherit;font-size:14px;line-height:1.5;border-radius:8px;background:#19263a;border:1px solid #394b64;color:#eaf2ff;padding:9px 14px;cursor:pointer;display:inline-block}.tabs a:hover,button:hover,.button:hover{border-color:var(--accent);text-decoration:none}.tabs a[aria-current],button[aria-pressed=true],.primary{color:#10213d;background:var(--accent);border-color:transparent;font-weight:700}
+.split,.pair,.stats,.trio{display:grid;gap:16px;grid-template-columns:1.08fr 1fr}.pair{grid-template-columns:1fr 1fr}.stats,.trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.panel,.item,.callout{padding:clamp(17px,2.2vw,26px);background:var(--card);border:1px solid var(--line);border-radius:15px;min-width:0}.item,.callout{padding:13px 16px;background:#0e1827;border-radius:10px;font-size:15px}.callout{background:#192e45;border-color:#305579;color:#c9e4ff}.warn{color:var(--alert)}.warning{background:#30271e;border-color:#594532;color:var(--alert)}.space{margin-top:16px}.item+.item:not(.stats *,.trio *,.pair *),.item p{margin-top:6px}.buttons{gap:8px}.strip{height:8px;border-radius:4px;background:#34435b;margin:12px 0;overflow:hidden}.strip i{height:100%;display:block;background:var(--accent);border-radius:inherit}.warning .strip i{background:var(--alert)}
+table{width:100%;color:#d5e1f5;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:11px 6px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{font-weight:400;color:#adbfda}tr:last-child td{border:none}details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;color:var(--accent)}details p{font-size:14px;white-space:pre-line;margin-top:8px}input[type=range]{width:100%;accent-color:var(--accent)}input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px;vertical-align:middle}label{display:block;color:#d2e0f4;font-size:15px}img,svg{display:block;max-width:100%;height:auto}.figure{border-radius:12px;border:1px solid var(--line);width:100%}footer{padding:20px 0 32px;margin-top:22px;border-top:1px solid var(--line)}.linkrow{margin-top:16px;display:flex;flex-wrap:wrap;gap:17px;font-size:14px}.plus{color:var(--accent)}
+@media(max-width:780px){.split,.pair{grid-template-columns:1fr}.panel{padding:16px}.tabs{gap:6px}.tabs a{font-size:13px;padding:7px 10px}.stats .item{padding:9px}.trio{grid-template-columns:1fr}.stats{gap:6px}.number{font-size:21px}.small,small{font-size:12px}td,th{font-size:13px;padding:8px 3px}header{padding:15px 0}.row{gap:7px}select{max-width:100%}.item{padding:12px}.buttons button{padding:8px 10px}}
+</style></head><body><header><strong>东海证券 · 收盘筛选　<span class="eyebrow">/　案例复盘</span></strong><a href="./index.html">返回工作台 ↗</a></header>
+<main><h1>候选数量正常，数据也完整吗？</h1><p>切换流动性分位，对比同一批合成标的在三种行情下的筛选过程，再追溯单只标的相对指数和行业的表现。</p>
+<nav class="tabs" aria-label="查看不同案例"><a href="#compare">三种行情</a><a href="#trace">单股复核</a></nav>
+<section data-id="compare"><div class="split"><div class="panel"><div class="eyebrow">01　/　同一分位 · 三组行情</div><h2>每一步保留多少标的？</h2>
+<div id="levels" class="buttons"><button value="30">P30</button><button value="45">P45</button><button value="60">P60</button></div>
+<table class="space"><thead><tr><th>行情</th><th>样本</th><th>清洗后</th><th>流动性</th><th>候选池</th></tr></thead><tbody id="matrix"></tbody></table><div id="bars" class="space"></div></div>
+<div class="panel"><div class="eyebrow">02　/　规模与完整性</div><h2 id="range"></h2><div id="findings" role="status"></div>
+<p class="small space">参考范围取自此前 10 个交易日。清洗数量减少为本页对照提示，需回查剔除原因。它不自动改变筛选规则。</p><div class="linkrow"><a href="#trace">查一只候选的依据 →</a><a href="funnel.svg">放大 P45 流程 ↗</a></div></div></div></section>
+<section data-id="trace" hidden><div class="split"><div class="panel"><div class="eyebrow">01　/　样本与规则</div><h2>这只标的为什么入选？</h2>
+<div class="buttons"><label>场景 <select id="sc"><option value="0">常态行情</option><option value="1">普涨行情</option><option value="2">行情缺口</option></select></label><label>流动性 <select id="level"><option>30</option><option selected>45</option><option>60</option></select></label><label>候选 <select id="candidate"></select></label></div>
+<div id="reason" class="item space" aria-live="polite"></div><p class="small space">沿用原工作台的筛选结果。确认候选后，可在原工作台记录复核意见并导出 CSV。</p><a id="handoff" class="button primary space" href="./">在工作台复核这只标的 ↗</a></div>
+<div class="panel"><div class="row"><div class="eyebrow">02　/　双基准比较</div><label>窗口 <select id="period"><option value="5">5 日</option><option value="10">10 日</option><option value="20">20 日</option></select></label></div>
+<div id="chart"></div><div id="legend" class="small"></div><div class="callout space" id="explain"></div><p class="small space">起点均为 100。相对收益为同一窗口个股收益率减去指数或行业收益率，单位为百分点。</p></div></div></section>
+</main><footer>24 只虚构标的，沿用工作台的 Python 样本结果。用于展示分析方法。　<a href="https://github.com/seanfan1228-a11y/donghai-market-screening-demo#readme">项目说明与源码 ↗</a></footer>
+<script src="assets/screening-samples.js?v=3"></script>
+<script>
+const $=id=>document.getElementById(id);
+const tabs=[...document.querySelectorAll('.tabs a')];
+function showCase(){
+ const active=tabs.find(t=>t.hash===location.hash)||tabs[0];
+ for(const t of tabs){if(t===active)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
+ for(const p of document.querySelectorAll('[data-id]')) p.hidden='#'+p.dataset.id!==active.hash;
+}
+window.addEventListener('hashchange',showCase);showCase();
+const samples=window.SCREENING_SAMPLES.sessions;
+const signed=n=>(n>0?'+':'')+n.toFixed(2);
+function compare(){
+ const k=$('level').value;
+ const vs=samples.map(s=>s.variants[k]);
+ const [normal,up,gap]=vs;
+ for(const b of $('levels').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.value===k));
+ $('matrix').innerHTML=vs.map((v,i)=>'<tr><td>'+samples[i].name+'</td>'+v.stages.map((n,j)=>'<td class="'+((v.alert&&j===3||n<normal.stages[1]&&j===1)?'warn':'')+'">'+n+'</td>').join('')+'</tr>').join('');
+ $('bars').innerHTML=vs.map((v,i)=>'<div class="row small"><span>'+samples[i].name+'</span><span>'+v.stages[3]+' / '+v.stages[0]+' 只</span></div><div class="strip"><i style="width:'+100*v.stages[3]/v.stages[0]+'%;background:'+['#97caff','#ffd097','#bfadff'][i]+'"></i></div>').join('');
+ $('range').textContent='P'+k+'　历史参考 '+normal.baseline.join('–')+' 只';
+ $('findings').innerHTML='<div class="item"><strong>常态行情　'+normal.stages[3]+' 只</strong><p>保留清洗基线。'+normal.stages[0]+' 只样本中有 '+normal.stages[1]+' 只通过清洗。</p></div><div class="item"><strong class="warn">普涨行情　'+up.stages[3]+' 只</strong><p>'+(up.alert?'候选量超出参考范围，先核查指数和行业走势。':'数量仍在参考范围内。')+'</p></div><div class="item"><strong class="warn">行情缺口　'+gap.stages[3]+' 只</strong><p>'+(gap.alert?'候选量越界。':'候选量仍在参考范围内。')+'通过清洗的标的比常态少 '+(normal.stages[1]-gap.stages[1])+' 只，先查缺失字段和剔除明细。</p></div>';
+}
+function choose(){
+ const s=samples[+$('sc').value], ids=s.variants[$('level').value].candidates,old=$('candidate').value;
+ $('candidate').replaceChildren(...ids.map(id=>new Option(id,id)));
+ if(ids.includes(old))$('candidate').value=old;
+ draw();
+}
+function draw(){
+ const sc=$('sc').value,k=$('level').value,id=$('candidate').value,p=$('period').value;
+ const s=samples[+sc],run=s.variants[k],stock=run.trace.find(t=>t.id===id),rec=s.comparisons[id][p];
+ $('reason').innerHTML='<strong>'+stock.name+'　/　'+stock.day.date+'</strong><p>'+stock.reason+'</p><p>当日涨跌 '+signed(stock.pct)+'%　量比 '+stock.ratio.toFixed(2)+'</p><p>成交额 '+stock.day.amount.toFixed(3)+' 亿元，门槛 '+run.threshold.amount.toFixed(3)+' 亿元。换手率 '+stock.day.turnover.toFixed(3)+'%，门槛 '+run.threshold.turnover.toFixed(3)+'%。</p>';
+ $('handoff').href='./index.html?'+new URLSearchParams({scenario:sc,level:k,stock:id});
+ const values=rec.series.flat(),min=Math.floor(Math.min(...values)),max=Math.ceil(Math.max(...values)),colors=['#9bceff','#ffd097','#beafff'];
+ const y=v=>184-150*(v-min)/Math.max(1,max-min);
+ const lines=rec.series.map((serie,j)=>'<polyline fill="none" stroke="'+colors[j]+'" stroke-linejoin="round" stroke-width="3" points="'+serie.map((v,i)=>[54+402*i/(serie.length-1),y(v)].join(',')).join(' ')+'"/>').join('');
+ const grid=[min,100,max].filter((v,i,a)=>a.indexOf(v)===i).map(n=>'<text x="4" y="'+(y(n)+5)+'" fill="#b7cbe6" font-size="15">'+n+'</text><path d="M54 '+y(n)+'H456" stroke="#42546c" stroke-dasharray="4 5"/>').join('');
+ $('chart').innerHTML='<svg viewBox="0 0 470 224" role="img" aria-label="标的与市场指数和行业的相对走势">'+grid+lines+'<text x="54" y="214" fill="#a8bad2">'+rec.dates[0]+'</text><text x="456" text-anchor="end" y="214" fill="#a8bad2">'+rec.dates.at(-1)+'</text></svg>';
+ $('legend').innerHTML=['标的',stock.market,stock.sector+'行业'].map((l,i)=>'<span style="color:'+colors[i]+'">'+l+' '+signed(rec.returns[i])+'%</span>').join('　');
+ $('explain').textContent='相对指数 '+signed(rec.excess[0])+' 个百分点，相对行业 '+signed(rec.excess[1])+' 个百分点。'+(rec.excess.every(n=>n>0)?'该窗口同时跑赢两项基准。':rec.excess[0]>0?'跑赢指数，但未跑赢所属行业。':'该窗口未跑赢市场指数。');
+}
+for(const b of $('levels').querySelectorAll('button'))b.onclick=()=>{$('level').value=b.value;compare();choose()};
+$('level').onchange=()=>{compare();choose()};$('sc').onchange=choose;$('candidate').onchange=draw;$('period').onchange=draw;
+compare();choose();
+</script></body></html>

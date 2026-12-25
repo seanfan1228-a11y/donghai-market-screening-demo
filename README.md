@@ -14,6 +14,16 @@
 
 复核按演示日期、行情场景、筛选分位和标的代码保存在当前浏览器。演示样本和阈值用于复现方法，实习中的行情接口、人机盲筛验证和入选后历史回溯未接入。
 
+## 从数量预警到单股复核
+
+[比较 P30、P45、P60](https://seanfan1228-a11y.github.io/donghai-market-screening-demo/compare.html#compare) · [查看单只标的与双基准走势](https://seanfan1228-a11y.github.io/donghai-market-screening-demo/compare.html#trace)
+
+[![P45 下三种行情清洗、流动性和入选数量](docs/funnel.svg)](https://seanfan1228-a11y.github.io/donghai-market-screening-demo/compare.html#compare)
+
+固定 P45 时，普涨样本有 12 只入选，超过此前 10 日的 3–8 只参考范围。行情缺口样本仅有 4 只入选，虽然数量仍在区间内，但通过清洗的标的从 20 只减少到 16 只。先核对剔除原因，再判断是否需要调整规则。
+
+对照页直接读取同一份合成样本。选中一只候选可查看量价触发条件，以及 5、10、20 日相对指数和行业的表现。点击「在工作台复核这只标的」可带入场景、分位与标的代码，记录观察理由并导出候选名单。
+
 ## 本地运行
 
 ```bash
